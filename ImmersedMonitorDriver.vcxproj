@@ -112,15 +112,12 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\DeviceManager.h" />
-    <ClInclude Include="include\Logger.h" />
-    <ClInclude Include="include\ProcessMonitor.h" />
+    <ClInclude Include="src\Common.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\DeviceManager.cpp" />
-    <ClCompile Include="src\DriverEntry.cpp" />
-    <ClCompile Include="src\Logger.cpp" />
-    <ClCompile Include="src\ProcessMonitor.cpp" />
+    <ClCompile Include="src\DeviceControl.c" />
+    <ClCompile Include="src\DriverEntry.c" />
+    <ClCompile Include="src\ProcessMonitor.c" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

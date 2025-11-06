@@ -1,18 +1,20 @@
 ;
 ; ImmersedMonitorDriver.inf
+; Filter driver for real-time monitor control
 ;
 
 [Version]
 Signature   = "$WINDOWS NT$"
-Class       = System ; TODO: specify appropriate Class
-ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318} ; TODO: specify appropriate ClassGuid
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
 Provider    = %ManufacturerName%
 CatalogFile = ImmersedMonitorDriver.cat
-DriverVer   = ; TODO: set DriverVer in stampinf property pages
+DriverVer   = 01/06/2025,1.0.0.0
 PnpLockdown = 1
 
 [DestinationDirs]
-DefaultDestDir = 13
+DefaultDestDir = 12        ; %windir%\system32\drivers
+CoInstaller_CopyFiles = 11 ; %windir%\system32
 
 [SourceDisksNames]
 1 = %DiskName%,,,""
@@ -21,42 +23,76 @@ DefaultDestDir = 13
 ImmersedMonitorDriver.sys = 1,,
 
 ;*****************************************
-; Install Section
+; Install Section - Lower Filter Driver for Display Class
 ;*****************************************
 
 [Manufacturer]
-%ManufacturerName% = Standard,NT$ARCH$.10.0...16299 ; %13% support introduced in build 16299
+%ManufacturerName% = Standard,NT$ARCH$.10.0...16299
 
 [Standard.NT$ARCH$.10.0...16299]
-%ImmersedMonitorDriver.DeviceDesc% = ImmersedMonitorDriver_Device, Root\ImmersedMonitorDriver ; TODO: edit hw-id
+; This installs as a class filter for ALL display adapters
+%ImmersedMonitorDriver.DeviceDesc% = ImmersedFilter_Device, *
 
-[ImmersedMonitorDriver_Device.NT]
-CopyFiles = File_Copy
+[ImmersedFilter_Device.NT]
+CopyFiles = Drivers_Dir
 
-[File_Copy]
+[Drivers_Dir]
 ImmersedMonitorDriver.sys
 
-;-------------- Service installation
-[ImmersedMonitorDriver_Device.NT.Services]
-AddService = ImmersedMonitorDriver,%SPSVCINST_ASSOCSERVICE%, ImmersedMonitorDriver_Service_Inst
+;-------------- Class Filter Installation
+; This is the KEY section that makes us a filter driver
+[ImmersedFilter_Device.NT.HW]
+AddReg = ImmersedFilter_AddReg
 
-; -------------- ImmersedMonitorDriver driver install sections
+[ImmersedFilter_AddReg]
+; Add ourselves as a lower filter for the Display device class
+; This makes us filter ALL display adapters
+HKR,,"LowerFilters",0x00010008,"ImmersedMonitorDriver"
+
+;-------------- Service installation
+[ImmersedFilter_Device.NT.Services]
+AddService = ImmersedMonitorDriver, , ImmersedMonitorDriver_Service_Inst
+
 [ImmersedMonitorDriver_Service_Inst]
 DisplayName    = %ImmersedMonitorDriver.SVCDESC%
 ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
-StartType      = 3               ; SERVICE_DEMAND_START
+StartType      = 3               ; SERVICE_DEMAND_START (can change to 0 for SERVICE_BOOT_START)
 ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
-ServiceBinary  = %13%\ImmersedMonitorDriver.sys
+ServiceBinary  = %12%\ImmersedMonitorDriver.sys
+LoadOrderGroup = PnP Filter
+AddReg         = ImmersedMonitorDriver_Parameters_Reg
 
-[ImmersedMonitorDriver_Device.NT.Wdf]
+[ImmersedMonitorDriver_Parameters_Reg]
+HKR, Parameters, DebugLevel, 0x00010001, 3
+
+;-------------- WDF Section
+[ImmersedFilter_Device.NT.Wdf]
 KmdfService = ImmersedMonitorDriver, ImmersedMonitorDriver_wdfsect
 
 [ImmersedMonitorDriver_wdfsect]
 KmdfLibraryVersion = $KMDFVERSION$
 
 [Strings]
-SPSVCINST_ASSOCSERVICE = 0x00000002
-ManufacturerName = "<Your manufacturer name>" ;TODO: Replace with your manufacturer name
+ManufacturerName = "Immersed"
 DiskName = "ImmersedMonitorDriver Installation Disk"
-ImmersedMonitorDriver.DeviceDesc = "ImmersedMonitorDriver Device"
-ImmersedMonitorDriver.SVCDESC = "ImmersedMonitorDriver Service"
+ImmersedMonitorDriver.DeviceDesc = "Immersed Monitor Filter Driver"
+ImmersedMonitorDriver.SVCDESC = "Immersed Monitor Control Service"
+
+;*****************************************
+; Alternative: Manual Installation Instructions
+;*****************************************
+; To manually install as a class filter:
+;
+; 1. Copy ImmersedMonitorDriver.sys to C:\Windows\System32\drivers\
+;
+; 2. Run these commands as Administrator:
+;    sc create ImmersedMonitorDriver binPath= System32\drivers\ImmersedMonitorDriver.sys type= kernel start= demand
+;    reg add "HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}" /v LowerFilters /t REG_MULTI_SZ /d ImmersedMonitorDriver
+;
+; 3. Reboot
+;
+; To uninstall:
+;    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}" /v LowerFilters /f
+;    sc delete ImmersedMonitorDriver
+;    del C:\Windows\System32\drivers\ImmersedMonitorDriver.sys
+;
